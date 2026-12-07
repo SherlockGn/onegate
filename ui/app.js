@@ -120,7 +120,7 @@ function greeting(user) {
 }
 
 function showUser(user) {
-    $('user').textContent = user
+    $('user').querySelector('.who-name').textContent = user
     $('user').dataset.initial = user.slice(0, 1).toUpperCase()
 }
 

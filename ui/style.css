@@ -147,6 +147,31 @@ a {
     opacity: 0.4;
 }
 
+/* Phones: the bar would otherwise cram every item into the left corner. */
+@media (max-width: 540px) {
+    .masthead {
+        gap: 8px 12px;
+    }
+
+    .nav {
+        margin-left: auto;
+        gap: 4px;
+    }
+
+    .nav a,
+    .nav .link {
+        padding: 0 9px;
+    }
+
+    .who {
+        margin-right: 0;
+    }
+
+    .who-name {
+        display: none;
+    }
+}
+
 /* Page body */
 
 main {
