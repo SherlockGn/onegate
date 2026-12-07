@@ -1,0 +1,221 @@
+import { api } from './api.js'
+import { formatAgo, formatSize } from './format.js'
+import {
+    applySnapshot,
+    clearBrowserStorage,
+    collectSnapshot,
+    gunzip,
+    gzip
+} from './storage.js'
+
+const $ = id => document.getElementById(id)
+
+const SAVE_STEPS = ['Back up browser data', 'Clear the browser']
+
+let backupFailed = false
+
+async function loadState() {
+    const res = await api('GET', '/session')
+    return res.json()
+}
+
+function show(panel) {
+    for (const id of ['progress', 'apps', 'error']) {
+        $(id).hidden = id !== panel
+    }
+    document.body.classList.toggle('busy', panel === 'progress')
+}
+
+function progress(title, steps, active) {
+    $('progress-title').textContent = title
+    $('progress-steps').replaceChildren(
+        ...steps.map((label, i) => {
+            const li = document.createElement('li')
+            li.textContent = label
+            li.className = i < active ? 'done' : i === active ? 'active' : ''
+            return li
+        })
+    )
+    show('progress')
+}
+
+const STATE_TEXT = { checking: 'Checking…', online: 'Online', offline: 'Unreachable', unknown: 'Status unknown' }
+
+const appStates = new Map()
+
+function setAppState(id, state) {
+    const element = appStates.get(id)
+    element.dataset.state = state
+    element.textContent = STATE_TEXT[state]
+}
+
+function appRow(app) {
+    const row = document.createElement('div')
+    row.className = 'app-row'
+    const button = document.createElement('button')
+    button.className = 'app'
+    const name = document.createElement('span')
+    name.className = 'name'
+    name.textContent = app.name
+    const line = document.createElement('span')
+    line.className = 'line'
+    const state = document.createElement('span')
+    state.className = 'state'
+    appStates.set(app.id, state)
+    setAppState(app.id, 'checking')
+    const meta = document.createElement('span')
+    meta.className = 'meta'
+    meta.textContent = app.lastUsed
+        ? `${formatAgo(app.lastUsed)} · ${formatSize(app.snapshotSize)}`
+        : 'Not used yet'
+    line.append(state, meta)
+    button.append(name, line)
+    button.addEventListener('click', () => openApp(app))
+    row.append(button)
+    if (app.lastUsed) {
+        const actions = document.createElement('div')
+        actions.className = 'app-actions'
+        const view = document.createElement('a')
+        view.className = 'link view'
+        view.href = `/__gw/data?app=${app.id}`
+        view.textContent = 'View data'
+        const reset = document.createElement('button')
+        reset.className = 'link reset'
+        reset.textContent = 'Start fresh'
+        reset.addEventListener('click', () => resetApp(app))
+        actions.append(view, reset)
+        row.append(actions)
+    }
+    return row
+}
+
+async function loadAppStates() {
+    try {
+        const res = await api('GET', '/apps/status')
+        for (const { id, online } of await res.json()) {
+            if (appStates.has(id)) {
+                setAppState(id, online ? 'online' : 'offline')
+            }
+        }
+    } catch {
+        // The status is informational, so a failed check only marks the cards instead of stopping the picker.
+        for (const id of appStates.keys()) {
+            setAppState(id, 'unknown')
+        }
+    }
+}
+
+async function resetApp(app) {
+    if (!confirm(`Start ${app.name} fresh? Your saved data and cookies for it are deleted.`)) {
+        return
+    }
+    await api('DELETE', `/snapshots/${app.id}`)
+    showApps(await loadState())
+}
+
+function greeting(user) {
+    const hour = new Date().getHours()
+    const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+    return `Good ${part}, ${user}`
+}
+
+function showUser(user) {
+    $('user').textContent = user
+    $('user').dataset.initial = user.slice(0, 1).toUpperCase()
+}
+
+function showApps(state) {
+    showUser(state.user)
+    $('greeting').textContent = greeting(state.user)
+    appStates.clear()
+    $('app-list').replaceChildren(...state.apps.map(appRow))
+    if (state.apps.length === 0) {
+        const empty = document.createElement('p')
+        empty.className = 'empty'
+        empty.textContent = 'No apps yet. Add one under Manage.'
+        $('app-list').append(empty)
+    }
+    show('apps')
+    loadAppStates()
+}
+
+function showSkipped(skipped) {
+    $('skipped').hidden = skipped.length === 0
+    $('skipped-list').replaceChildren(
+        ...skipped.map(text => {
+            const li = document.createElement('li')
+            li.textContent = text
+            return li
+        })
+    )
+}
+
+async function backupCurrent(state) {
+    const app = state.apps.find(a => a.id === state.appId)
+    progress(`Saving ${app.name}`, SAVE_STEPS, 0)
+    backupFailed = true
+    const { snapshot, skipped } = await collectSnapshot()
+    await api('PUT', `/snapshots/${app.id}`, await gzip(JSON.stringify(snapshot)))
+    backupFailed = false
+    showSkipped(skipped)
+    progress(`Saving ${app.name}`, SAVE_STEPS, 1)
+}
+
+async function clearAll() {
+    // Server first: once the session has no app, an interrupted clear is never backed up as app state.
+    const res = await api('DELETE', '/session/app')
+    const { resumeToken } = await res.json()
+    await api('POST', '/session/resume', { resumeToken })
+    await clearBrowserStorage()
+}
+
+async function openApp(app) {
+    const steps = ['Restore saved data', 'Open the app']
+    progress(`Opening ${app.name}`, steps, 0)
+    const res = await api('GET', `/snapshots/${app.id}`)
+    if (res.status === 200) {
+        await applySnapshot(JSON.parse(await gunzip(await res.blob())))
+    }
+    progress(`Opening ${app.name}`, steps, 1)
+    await api('PUT', '/session/app', { appId: app.id })
+    location.replace(app.startPath)
+}
+
+async function discard() {
+    backupFailed = false
+    progress('Discarding unsaved state', ['Clear the browser'], 0)
+    await clearAll()
+    showApps(await loadState())
+}
+
+async function logout() {
+    await api('DELETE', '/session')
+    location.replace('/__gw/login')
+}
+
+async function start() {
+    const state = await loadState()
+    showUser(state.user)
+    if (state.appId) {
+        await backupCurrent(state)
+    } else {
+        progress('Preparing', ['Clear the browser'], 0)
+    }
+    await clearAll()
+    showApps(await loadState())
+}
+
+window.addEventListener('unhandledrejection', event => {
+    $('error-message').textContent = event.reason?.message ?? String(event.reason)
+    $('discard').hidden = !backupFailed
+    show('error')
+})
+
+$('retry').addEventListener('click', () => location.reload())
+$('discard').addEventListener('click', () => discard())
+$('logout').addEventListener('click', () => logout())
+$('skipped-close').addEventListener('click', () => {
+    $('skipped').hidden = true
+})
+
+start()

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <title>{{name}}</title>
+        <link rel="stylesheet" href="/__gw/style.css" />
+        <link rel="stylesheet" href="/testapp.css" />
+        <script type="module" src="/testapp.js"></script>
+    </head>
+    <body>
+        <header class="masthead">
+            <span class="wordmark"><img src="/__gw/icon.svg" alt="" />{{name}}<span class="badge">Test app</span></span>
+            <nav class="nav">
+                <button id="refresh" class="link">Refresh</button>
+            </nav>
+        </header>
+
+        <main class="data">
+            <p id="error" class="alert" hidden></p>
+
+            <section>
+                <h2>Add data</h2>
+                <form id="add" class="form add panel" style="--fields: 4">
+                    <label class="field">
+                        Kind
+                        <select name="kind">
+                            <option value="local">localStorage</option>
+                            <option value="session">sessionStorage</option>
+                            <option value="cookie">Cookie (set by JS)</option>
+                            <option value="httponly">Cookie (HttpOnly, set by server)</option>
+                            <option value="idb">IndexedDB record</option>
+                            <option value="cache">Cache Storage entry</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        Key
+                        <input name="key" required />
+                    </label>
+                    <label class="field">
+                        Value
+                        <input name="value" />
+                    </label>
+                    <label class="field">
+                        Cookie path
+                        <input name="path" value="/" disabled />
+                    </label>
+                    <button class="primary" type="submit">Add</button>
+                </form>
+                <div class="actions sample">
+                    <button id="sample" class="ghost">Add a sample of every kind</button>
+                </div>
+            </section>
+
+            <section>
+                <h2>Cookies <span id="cookies-count" class="count"></span></h2>
+                <form id="cookie-path" class="form inline">
+                    <label class="field">
+                        Server view at path
+                        <input name="path" value="/" />
+                    </label>
+                    <button class="ghost" type="submit">Check</button>
+                </form>
+                <div id="cookies"></div>
+            </section>
+
+            <section>
+                <h2>localStorage <span id="local-count" class="count"></span></h2>
+                <div id="local"></div>
+            </section>
+
+            <section>
+                <h2>sessionStorage <span id="session-count" class="count"></span></h2>
+                <div id="session"></div>
+            </section>
+
+            <section>
+                <h2>IndexedDB <span id="idb-count" class="count"></span></h2>
+                <div id="idb"></div>
+            </section>
+
+            <section>
+                <h2>Cache Storage <span id="cache-count" class="count"></span></h2>
+                <div id="cache"></div>
+            </section>
+        </main>
+    </body>
+</html>

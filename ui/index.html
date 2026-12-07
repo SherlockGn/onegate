@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)" />
+        <title>onegate</title>
+        <link rel="manifest" href="/__gw/manifest.webmanifest" />
+        <link rel="icon" href="/__gw/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/__gw/icon-192.png" />
+        <link rel="stylesheet" href="/__gw/style.css" />
+        <script type="module" src="/__gw/app.js"></script>
+    </head>
+    <body>
+        <header class="masthead">
+            <a class="wordmark" href="/__gw/"><img src="/__gw/icon.svg" alt="" />onegate</a>
+            <nav class="nav">
+                <span id="user" class="who"></span>
+                <a href="/__gw/manage">Manage</a>
+                <button id="logout" class="link">Log out</button>
+            </nav>
+        </header>
+
+        <main>
+            <section id="progress" class="status">
+                <h1 id="progress-title">Loading</h1>
+                <div class="track"></div>
+                <ol id="progress-steps" class="steps"></ol>
+            </section>
+
+            <section id="error" class="status" hidden>
+                <h1>The switch did not finish</h1>
+                <p id="error-message" class="error-text"></p>
+                <div class="actions">
+                    <button id="retry" class="primary">Retry</button>
+                    <button id="discard" class="danger" hidden>Discard unsaved state</button>
+                </div>
+            </section>
+
+            <section id="apps" hidden>
+                <h1 class="greeting"><img src="/__gw/icon.svg" alt="" /><span id="greeting">Choose an app</span></h1>
+                <p class="lede">Pick an app to continue where you left off.</p>
+                <div id="app-list" class="rows panel list"></div>
+            </section>
+
+            <section id="skipped" class="notice" hidden>
+                <div class="notice-head">
+                    <strong>Some data could not be saved</strong>
+                    <button id="skipped-close" class="link">Dismiss</button>
+                </div>
+                <ul id="skipped-list"></ul>
+            </section>
+        </main>
+    </body>
+</html>

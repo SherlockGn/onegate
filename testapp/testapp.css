@@ -1,0 +1,18 @@
+.badge {
+    margin-left: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font: 500 0.75rem var(--sans);
+}
+
+.sample {
+    margin-top: 12px;
+}
+
+.inline {
+    grid-template-columns: minmax(0, 320px) auto;
+    align-items: end;
+    margin-bottom: 12px;
+}

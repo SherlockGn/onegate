@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)" />
+        <title>Saved data · onegate</title>
+        <link rel="manifest" href="/__gw/manifest.webmanifest" />
+        <link rel="icon" href="/__gw/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/__gw/icon-192.png" />
+        <link rel="stylesheet" href="/__gw/style.css" />
+        <script type="module" src="/__gw/data.js"></script>
+    </head>
+    <body>
+        <header class="masthead">
+            <a class="wordmark" href="/__gw/"><img src="/__gw/icon.svg" alt="" />onegate</a>
+            <nav class="nav">
+                <a href="/__gw/">Back to apps</a>
+            </nav>
+        </header>
+
+        <main class="data">
+            <p id="error" class="alert" hidden></p>
+
+            <section>
+                <p class="kicker">Saved data</p>
+                <h1 id="title">Loading</h1>
+                <p id="summary" class="lede"></p>
+            </section>
+
+            <section>
+                <h2>Cookies <span id="cookies-count" class="count"></span></h2>
+                <div id="cookies"></div>
+            </section>
+
+            <section>
+                <h2>localStorage <span id="local-count" class="count"></span></h2>
+                <div id="local"></div>
+            </section>
+
+            <section>
+                <h2>sessionStorage <span id="session-count" class="count"></span></h2>
+                <div id="session"></div>
+            </section>
+
+            <section>
+                <h2>IndexedDB <span id="idb-count" class="count"></span></h2>
+                <div id="idb"></div>
+            </section>
+
+            <section>
+                <h2>Cache Storage <span id="cache-count" class="count"></span></h2>
+                <div id="cache"></div>
+            </section>
+        </main>
+    </body>
+</html>

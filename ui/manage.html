@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#262624" media="(prefers-color-scheme: dark)" />
+        <title>Manage · onegate</title>
+        <link rel="manifest" href="/__gw/manifest.webmanifest" />
+        <link rel="icon" href="/__gw/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/__gw/icon-192.png" />
+        <link rel="stylesheet" href="/__gw/style.css" />
+        <script type="module" src="/__gw/manage.js"></script>
+    </head>
+    <body>
+        <header class="masthead">
+            <a class="wordmark" href="/__gw/"><img src="/__gw/icon.svg" alt="" />onegate</a>
+            <nav class="nav">
+                <a href="/__gw/">Back to apps</a>
+            </nav>
+        </header>
+
+        <main>
+            <p id="error" class="alert" hidden></p>
+
+            <section>
+                <h2>Apps</h2>
+                <div id="app-list" class="rows panel"></div>
+                <form id="app-add" class="form add panel" style="--fields: 2">
+                    <p class="kicker">Add an app</p>
+                    <label class="field">
+                        Name
+                        <input name="name" placeholder="Grafana" required />
+                    </label>
+                    <label class="field">
+                        Target
+                        <input name="target" placeholder="http://127.0.0.1:3000" list="targets" required autocapitalize="none" />
+                    </label>
+                    <button class="primary" type="submit">Add app</button>
+                </form>
+            </section>
+
+            <section>
+                <h2>Users</h2>
+                <div id="user-list" class="rows panel"></div>
+                <form id="user-add" class="form add panel" style="--fields: 2">
+                    <p class="kicker">Add a user</p>
+                    <label class="field">
+                        User name
+                        <input name="name" required autocapitalize="none" autocomplete="off" />
+                    </label>
+                    <label class="field">
+                        Password
+                        <input name="password" type="password" required autocomplete="new-password" />
+                    </label>
+                    <button class="primary" type="submit">Add user</button>
+                </form>
+            </section>
+
+            <section>
+                <h2>Sessions</h2>
+                <div id="session-list" class="rows panel"></div>
+            </section>
+
+            <section>
+                <h2>Activity</h2>
+                <div id="activity-list" class="rows panel log"></div>
+            </section>
+        </main>
+
+        <datalist id="targets">
+            <option value="builtin:testapp"></option>
+        </datalist>
+    </body>
+</html>
