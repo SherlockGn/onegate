@@ -12,6 +12,7 @@ const $ = id => document.getElementById(id)
 
 const SAVE_STEPS = ['Back up browser data', 'Clear the browser']
 const SKIPPED_KEY = 'onegate.skipped'
+const WARNING_KEY = 'onegate.warning'
 
 let backupFailed = false
 
@@ -189,8 +190,12 @@ async function openApp(app) {
     // The browser holds one app's state at a time, so start from a clean slate before restoring.
     await clearBrowserStorage()
     const res = await api('GET', `/snapshots/${app.id}`)
+    let warnings = []
     if (res.status === 200) {
-        await applySnapshot(JSON.parse(await gunzip(await res.blob())))
+        warnings = await applySnapshot(JSON.parse(await gunzip(await res.blob())))
+    }
+    if (warnings.length) {
+        sessionStorage.setItem(WARNING_KEY, warnings.join(' '))
     }
     progress(`Opening ${app.name}`, steps, 1)
     await api('PUT', '/session/app', { appId: app.id })

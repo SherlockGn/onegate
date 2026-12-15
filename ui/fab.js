@@ -51,6 +51,29 @@
     const button = root.querySelector('button')
     const safeArea = root.querySelector('.safe-area')
 
+    // A warning left behind by the picker, for example a snapshot part that could not restore.
+    const pending = sessionStorage.getItem('onegate.warning')
+    if (pending) {
+        sessionStorage.removeItem('onegate.warning')
+        const toast = document.createElement('div')
+        toast.textContent = pending
+        toast.style.cssText = [
+            'position: fixed',
+            'left: 50%',
+            'bottom: 20px',
+            'transform: translateX(-50%)',
+            'max-width: min(80vw, 320px)',
+            'padding: 10px 14px',
+            'border-radius: 10px',
+            'background: #faf9f5',
+            'color: #141413',
+            'font: 13px/1.45 system-ui, -apple-system, sans-serif',
+            'box-shadow: 0 4px 16px rgb(20 20 19 / 0.28)'
+        ].join(';')
+        root.append(toast)
+        setTimeout(() => toast.remove(), 10000)
+    }
+
     let edge = saved.edge ?? 'right'
     let ratio = saved.ratio === undefined ? 1 : Number(saved.ratio)
     let start = null

@@ -389,9 +389,15 @@ export async function applySnapshot(snapshot) {
     }
     await importIndexedDb(snapshot.indexedDb)
     if (snapshot.caches.length && !globalThis.caches) {
-        throw new Error('Cache Storage needs HTTPS; this snapshot has cached responses')
+        // Without a secure context the browser has no Cache Storage. That part is skipped,
+        // everything else still restores.
+        const message =
+            'Cache Storage needs HTTPS or localhost, so cached responses were not restored'
+        console.warn(message)
+        return [message]
     }
     await importCaches(snapshot.caches)
+    return []
 }
 
 export async function clearBrowserStorage() {

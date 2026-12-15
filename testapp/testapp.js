@@ -177,13 +177,17 @@ async function addRecord(record) {
 
 async function addCacheEntry(key, value) {
     if (!globalThis.caches) {
-        throw new Error('Cache Storage needs HTTPS or localhost')
+        // Without a secure context the browser has no Cache Storage; the entry is skipped,
+        // the other kinds of data still go in.
+        console.warn('Cache Storage needs HTTPS or localhost, so the entry was not added')
+        return false
     }
     const cache = await caches.open(CACHE_NAME)
     await cache.put(
         `/cached/${encodeURIComponent(key)}`,
         new Response(value, { headers: { 'content-type': 'text/plain' } })
     )
+    return true
 }
 
 async function add(kind, key, value, cookiePath) {
