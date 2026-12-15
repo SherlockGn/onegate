@@ -214,6 +214,16 @@ async function logout() {
     location.replace('/__gw/login')
 }
 
+async function refresh() {
+    const button = $('refresh')
+    button.disabled = true
+    try {
+        showApps(await loadState())
+    } finally {
+        button.disabled = false
+    }
+}
+
 async function start() {
     const state = await loadState()
     showUser(state.user)
@@ -241,6 +251,7 @@ window.addEventListener('unhandledrejection', event => {
 })
 
 $('retry').addEventListener('click', () => location.reload())
+$('refresh').addEventListener('click', refresh)
 $('discard').addEventListener('click', () => discard())
 $('logout').addEventListener('click', () => logout())
 $('skipped-close').addEventListener('click', () => {

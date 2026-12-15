@@ -201,6 +201,26 @@ h2 {
     gap: 14px;
 }
 
+.apps-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+}
+
+.apps-title {
+    min-width: 0;
+}
+
+/* Phones: the button drops under the heading instead of squeezing it. */
+@media (max-width: 540px) {
+    .apps-head {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+}
+
 .greeting img {
     width: 38px;
     height: 38px;
@@ -270,6 +290,11 @@ button {
 
 .ghost:hover {
     background: var(--surface-2);
+}
+
+.ghost:disabled {
+    opacity: 0.55;
+    cursor: default;
 }
 
 .danger {
