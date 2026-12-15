@@ -468,7 +468,7 @@ export async function createGateway({ config, db, apps }) {
             redirect(res, '/__gw/')
             return
         }
-        if (pathname === '/__gw/') {
+        if (pathname === '/' || pathname === '/__gw/') {
             if (!session) {
                 redirect(res, '/__gw/login')
                 return

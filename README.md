@@ -48,6 +48,10 @@ A new database starts with two built-in test apps, Test App A and Test App B.
 
 ## Picker
 
+The picker is onegate's own page and lives at the root path `/`. While an app is open the root belongs to that app, so reaching the picker leaves the app first and continues on `/`.
+
+The root is also the PWA entry point: onegate's web manifest points its start URL and id at `/`, so the installed app opens on the picker, or straight into the app that was open. App pages carry the same manifest link, so onegate can be installed from any of them.
+
 | Item | Behavior |
 |---|---|
 | Status | Each card shows **Online** or **Unreachable**, checked when the picker opens. Any HTTP response counts as online; no response within 2.5 s counts as unreachable. |
@@ -71,11 +75,13 @@ The page shows everything the browser holds for the site: cookies (with the serv
 
 ## How a switch works
 
-The floating button on every app page opens the picker at `/__gw/`. Drag it anywhere; on release it slides to the nearest screen edge, and its position is remembered for that login. The picker:
+The floating button on every app page opens the picker at `/__gw/`. Drag it anywhere; on release it slides to the nearest screen edge, and its position is remembered for that login. The button leaves the app and carries on at the root page `/`:
 
 1. Backs up the current app's browser state for this user: localStorage, sessionStorage, IndexedDB, Cache Storage. The server merges cookie values from the request into its cookie ledger.
 2. Clears the browser: storage, service workers and, through `Clear-Site-Data: "cookies"`, all cookies including HttpOnly ones.
-3. On selection, restores the chosen app's snapshot, and the server sends that app's cookies with their original attributes.
+3. The picker opens at `/`. Choosing an app restores that app's snapshot, and the server sends the app's cookies with their original attributes.
+
+Opening `/` on its own changes nothing: it only lists the apps, and the browser keeps whatever it held.
 
 The server records every `Set-Cookie` from the apps in a ledger per user and app, strips `Domain`, and rewrites `Location` headers that point at the upstream origin.
 
@@ -83,6 +89,7 @@ The server records every `Set-Cookie` from the apps in a ledger per user and app
 
 | Item | Behavior |
 |---|---|
+| Root path | `/` serves onegate's picker while no app is open. With an app open, `/` belongs to that app, and every request under it is proxied unchanged. |
 | Gateway login | Never expires. Log out from the picker. |
 | Same user on several devices | Last write wins. |
 | Service workers | Script requests (`Service-Worker: script`) are refused with 403. |

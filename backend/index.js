@@ -48,11 +48,16 @@ async function route(req, res) {
     }
     const app = session.app_id ? apps.get(session.app_id) : undefined
     if (!app) {
-        if (wantsHtml(req)) {
-            redirect(res, '/__gw/')
+        if (!wantsHtml(req)) {
+            throw new HttpError(409, 'No app selected')
+        }
+        // The root belongs to onegate while no app is open: it is the picker and the PWA entry.
+        if (url.pathname === '/') {
+            await gateway(req, res, url, session)
             return
         }
-        throw new HttpError(409, 'No app selected')
+        redirect(res, '/')
+        return
     }
     if (req.headers['service-worker'] === 'script') {
         throw new HttpError(403, 'Service workers are blocked by onegate')

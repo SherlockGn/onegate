@@ -13,7 +13,7 @@ async function login() {
         const body = await res.json()
         throw new Error(body.error)
     }
-    location.replace('/__gw/')
+    location.replace('/')
 }
 
 window.addEventListener('unhandledrejection', event => {

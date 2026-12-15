@@ -38,6 +38,10 @@ function fabTag(session) {
     return Buffer.from(`<script src="/__gw/fab.js"${position}></script>`)
 }
 
+const MANIFEST_TAG = Buffer.from(
+    '<link rel="manifest" href="/__gw/manifest.webmanifest">'
+)
+
 function upstreamHeaders(req, app, secureGateway) {
     const headers = {}
     for (const [key, value] of Object.entries(req.headers)) {
@@ -110,6 +114,28 @@ function injectFab(body, tag) {
         return Buffer.concat([body, tag])
     }
     return Buffer.concat([body.subarray(0, at), tag, body.subarray(at)])
+}
+
+// The manifest makes the page installable as a PWA; an app that ships its own keeps it.
+function injectManifest(body) {
+    const text = body.toString('latin1')
+    if (/rel\s*=\s*["']?manifest/i.test(text)) {
+        return body
+    }
+    const lower = text.toLowerCase()
+    const head = lower.indexOf('</head>')
+    if (head >= 0) {
+        return Buffer.concat([body.subarray(0, head), MANIFEST_TAG, body.subarray(head)])
+    }
+    const bodyEnd = lower.lastIndexOf('</body>')
+    if (bodyEnd < 0) {
+        return Buffer.concat([body, MANIFEST_TAG])
+    }
+    return Buffer.concat([
+        body.subarray(0, bodyEnd),
+        MANIFEST_TAG,
+        body.subarray(bodyEnd)
+    ])
 }
 
 async function readAll(stream) {
@@ -191,9 +217,11 @@ export function createProxy({ db, secureGateway }) {
         }
         const encoding = headers['content-encoding']
         const raw = await readAll(upRes)
-        const body = injectFab(
-            encoding ? await DECODERS[encoding](raw) : raw,
-            fabTag(session)
+        const body = injectManifest(
+            injectFab(
+                encoding ? await DECODERS[encoding](raw) : raw,
+                fabTag(session)
+            )
         )
         delete headers['content-encoding']
         headers['content-length'] = body.length

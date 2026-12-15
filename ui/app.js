@@ -11,6 +11,7 @@ import {
 const $ = id => document.getElementById(id)
 
 const SAVE_STEPS = ['Back up browser data', 'Clear the browser']
+const SKIPPED_KEY = 'onegate.skipped'
 
 let backupFailed = false
 
@@ -157,8 +158,21 @@ async function backupCurrent(state) {
     const { snapshot, skipped } = await collectSnapshot()
     await api('PUT', `/snapshots/${app.id}`, await gzip(JSON.stringify(snapshot)))
     backupFailed = false
-    showSkipped(skipped)
     progress(`Saving ${app.name}`, SAVE_STEPS, 1)
+    return skipped
+}
+
+function readSkipped() {
+    const raw = sessionStorage.getItem(SKIPPED_KEY)
+    if (!raw) {
+        return []
+    }
+    sessionStorage.removeItem(SKIPPED_KEY)
+    try {
+        return JSON.parse(raw)
+    } catch {
+        return []
+    }
 }
 
 async function clearAll() {
@@ -172,6 +186,8 @@ async function clearAll() {
 async function openApp(app) {
     const steps = ['Restore saved data', 'Open the app']
     progress(`Opening ${app.name}`, steps, 0)
+    // The browser holds one app's state at a time, so start from a clean slate before restoring.
+    await clearBrowserStorage()
     const res = await api('GET', `/snapshots/${app.id}`)
     if (res.status === 200) {
         await applySnapshot(JSON.parse(await gunzip(await res.blob())))
@@ -185,7 +201,7 @@ async function discard() {
     backupFailed = false
     progress('Discarding unsaved state', ['Clear the browser'], 0)
     await clearAll()
-    showApps(await loadState())
+    location.replace('/')
 }
 
 async function logout() {
@@ -196,13 +212,21 @@ async function logout() {
 async function start() {
     const state = await loadState()
     showUser(state.user)
-    if (state.appId) {
-        await backupCurrent(state)
-    } else {
-        progress('Preparing', ['Clear the browser'], 0)
+    if (location.pathname.startsWith('/__gw/')) {
+        // The in-app switch button lands here: leave the open app first, then continue on the root page.
+        let skipped = []
+        if (state.appId) {
+            skipped = await backupCurrent(state)
+            await clearAll()
+        }
+        if (skipped.length) {
+            sessionStorage.setItem(SKIPPED_KEY, JSON.stringify(skipped))
+        }
+        location.replace('/')
+        return
     }
-    await clearAll()
-    showApps(await loadState())
+    showApps(state)
+    showSkipped(readSkipped())
 }
 
 window.addEventListener('unhandledrejection', event => {

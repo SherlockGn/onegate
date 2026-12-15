@@ -1,8 +1,8 @@
 {
-    "id": "/__gw/",
+    "id": "/",
     "name": "onegate",
     "short_name": "onegate",
-    "start_url": "/__gw/",
+    "start_url": "/",
     "scope": "/",
     "display": "standalone",
     "background_color": "#faf9f5",
