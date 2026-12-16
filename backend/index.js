@@ -8,14 +8,27 @@ import { createGateway } from './gateway.js'
 import { HttpError, redirect, sendJson, wantsHtml } from './http-util.js'
 import { createProxy } from './proxy.js'
 import { startTestApp } from './testapp.js'
+import { createCertificateManager } from './localip-cert.js'
+import { lanAddress, localIpHost } from './network.js'
 
 const config = await loadConfig()
 const db = openDb()
 const apps = createApps({ db, testAppUrl: await startTestApp() })
-const gateway = await createGateway({ config, db, apps })
-const proxy = createProxy({ db, secureGateway: Boolean(config.tls) })
+
+// What is running right now. The picker panel and the startup log read it.
+const runtime = {
+    http: null,
+    https: null,
+    certificate: null
+}
+
+const gateway = await createGateway({ config, db, apps, runtime })
+const proxy = createProxy({ db })
 
 const LAST_SEEN_INTERVAL_MS = 60 * 1000
+const HTTPS_RETRY_INTERVAL_MS = 60 * 1000
+
+let httpsServer = null
 
 function loadSession(req) {
     const sid = parseCookieHeader(req.headers.cookie).find(
@@ -97,12 +110,99 @@ async function handleUpgrade(req, socket, head) {
     }
 }
 
-const server = config.tls
-    ? https.createServer({ key: config.tls.key, cert: config.tls.cert })
-    : http.createServer()
-server.on('request', handleRequest)
-server.on('upgrade', handleUpgrade)
-server.listen(config.port, config.host)
-console.log(
-    `onegate listening on ${config.tls ? 'https' : 'http'}://${config.host}:${config.port}`
-)
+function listen(server, port, host) {
+    return new Promise((resolve, reject) => {
+        server.once('error', reject)
+        server.listen(port, host, () => resolve())
+    })
+}
+
+// The startup log names the addresses the instances answer on.
+function logLinks(kind, port) {
+    const protocol = kind === 'https' ? 'https' : 'http'
+    console.log(`onegate ${kind.padEnd(7)}listening on ${config.host}:${port}`)
+    const ip = lanAddress()
+    const host = localIpHost(ip)
+    if (ip) {
+        console.log(`    local      ${protocol}://${ip}:${port}`)
+    }
+    if (host) {
+        console.log(`    local      ${protocol}://${host}:${port}`)
+    }
+}
+
+const certManager = createCertificateManager({
+    config,
+    onChange: async material => {
+        runtime.certificate = material.info
+        if (httpsServer) {
+            // The new certificate is used by new connections only: the running
+            // server stays up, so there is no downtime.
+            httpsServer.setSecureContext({
+                key: material.key,
+                cert: material.cert
+            })
+            console.log('The new certificate is in use')
+        }
+    }
+})
+
+async function startHttps() {
+    const material = await certManager.start()
+    if (!material) {
+        return false
+    }
+    const server = https.createServer({ key: material.key, cert: material.cert })
+    server.on('request', handleRequest)
+    server.on('upgrade', handleUpgrade)
+    await listen(server, config.https.port, config.host)
+    httpsServer = server
+    runtime.https = { port: config.https.port }
+    runtime.certificate = material.info
+    logLinks('https', config.https.port)
+    return true
+}
+
+// Without a certificate the HTTP instance keeps running and the HTTPS
+// instance starts as soon as one arrives.
+function retryHttps() {
+    const timer = setInterval(async () => {
+        try {
+            await certManager.check()
+            if (!httpsServer && certManager.info()) {
+                await startHttps()
+                clearInterval(timer)
+                certManager.schedule()
+            }
+        } catch (err) {
+            console.warn(`HTTPS is not available yet: ${err.message}`)
+        }
+    }, HTTPS_RETRY_INTERVAL_MS)
+    timer.unref?.()
+}
+
+if (config.http.enabled) {
+    const server = http.createServer()
+    server.on('request', handleRequest)
+    server.on('upgrade', handleUpgrade)
+    await listen(server, config.http.port, config.host)
+    runtime.http = { port: config.http.port }
+    logLinks('http', config.http.port)
+}
+
+if (config.https.enabled) {
+    try {
+        const started = await startHttps()
+        certManager.schedule()
+        if (!started) {
+            retryHttps()
+        }
+    } catch (err) {
+        if (certManager.manual) {
+            throw err
+        }
+        console.warn(`HTTPS is not available yet: ${err.message}`)
+        console.warn('The HTTP instance keeps running, the certificate is retried')
+        retryHttps()
+    }
+}

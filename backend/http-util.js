@@ -53,3 +53,9 @@ export function wantsHtml(req) {
         req.method === 'GET' && (req.headers.accept ?? '').includes('text/html')
     )
 }
+
+// The protocol of this very request: onegate can serve HTTP and HTTPS at the
+// same time, so nothing can be decided from the configuration alone.
+export function isSecureRequest(req) {
+    return Boolean(req.socket?.encrypted)
+}

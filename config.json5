@@ -1,0 +1,26 @@
+{
+    // Listen address, shared by both instances.
+    host: '0.0.0.0',
+
+    http: {
+        enabled: true,
+        port: 47823,
+    },
+
+    https: {
+        // Off by default: turning it on without a certificate is a startup error.
+        enabled: false,
+        port: 47824,
+
+        // Use the local-ip.sh *.local-ip.sh wildcard certificate:
+        // downloaded automatically, cached, renewed when it is close to expiry.
+        localIpSh: false,
+
+        // For your own PEM files, set these two (they win over localIpSh):
+        // key: 'certs/server.key',
+        // cert: 'certs/server.pem',
+    },
+
+    // Largest browser-state snapshot per user and app.
+    maxSnapshotMB: 200,
+}

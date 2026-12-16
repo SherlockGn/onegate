@@ -9,7 +9,7 @@ import {
     SESSION_COOKIE,
     stripCookie
 } from './cookies.js'
-import { HttpError } from './http-util.js'
+import { HttpError, isSecureRequest } from './http-util.js'
 import { clientFor, tlsOptions } from './upstream.js'
 import { TEST_APP_NAME_HEADER } from './testapp.js'
 
@@ -42,7 +42,7 @@ const MANIFEST_TAG = Buffer.from(
     '<link rel="manifest" href="/__gw/manifest.webmanifest">'
 )
 
-function upstreamHeaders(req, app, secureGateway) {
+function upstreamHeaders(req, app) {
     const headers = {}
     for (const [key, value] of Object.entries(req.headers)) {
         if (!HOP_BY_HOP.has(key)) {
@@ -71,7 +71,7 @@ function upstreamHeaders(req, app, secureGateway) {
     headers['x-forwarded-for'] = forwardedFor
         ? `${forwardedFor}, ${remote}`
         : remote
-    headers['x-forwarded-proto'] = secureGateway ? 'https' : 'http'
+    headers['x-forwarded-proto'] = isSecureRequest(req) ? 'https' : 'http'
     return headers
 }
 
@@ -156,7 +156,7 @@ function waitForUpgrade(upstream) {
     })
 }
 
-export function createProxy({ db, secureGateway }) {
+export function createProxy({ db }) {
     function rewriteSetCookies(list, req, session) {
         const now = Date.now()
         const requestPath = new URL(req.url, 'http://gateway').pathname
@@ -172,7 +172,7 @@ export function createProxy({ db, secureGateway }) {
             } else {
                 db.upsertCookie(session.user_id, session.app_id, cookie)
             }
-            return serializeSetCookie(cookie, secureGateway, now)
+            return serializeSetCookie(cookie, isSecureRequest(req), now)
         })
     }
 
@@ -198,7 +198,7 @@ export function createProxy({ db, secureGateway }) {
 
     async function forward(req, res, session, app) {
         const upstream = clientFor(app.url).request(
-            requestOptions(app, req, upstreamHeaders(req, app, secureGateway))
+            requestOptions(app, req, upstreamHeaders(req, app))
         )
         let upRes
         try {
@@ -230,7 +230,7 @@ export function createProxy({ db, secureGateway }) {
     }
 
     async function upgrade(req, socket, head, session, app) {
-        const headers = upstreamHeaders(req, app, secureGateway)
+        const headers = upstreamHeaders(req, app)
         headers.connection = 'Upgrade'
         headers.upgrade = req.headers.upgrade
         const upstream = clientFor(app.url).request(

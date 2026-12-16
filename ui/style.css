@@ -756,6 +756,111 @@ td {
     overflow-wrap: anywhere;
 }
 
+/* Network panel */
+
+.network {
+    padding: 18px 20px;
+}
+
+.network h2 {
+    margin: 0 0 12px;
+    font-size: 1.15rem;
+}
+
+.net-list {
+    display: grid;
+    grid-template-columns: minmax(120px, auto) minmax(0, 1fr);
+    gap: 10px 18px;
+    margin: 0;
+}
+
+.net-list > dt {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.net-list > dd {
+    margin: 0;
+    min-width: 0;
+}
+
+.mono {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
+.net-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 4px 12px;
+}
+
+.net-label {
+    color: var(--muted);
+    font-size: 0.8rem;
+    min-width: 52px;
+    padding-top: 4px;
+}
+
+.net-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+
+.net-link a {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
+.net-link .copy {
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 0.78rem;
+    border: 1px solid var(--border-strong);
+    background: none;
+    color: var(--text-2);
+    flex: none;
+}
+
+.net-link .copy:hover {
+    background: var(--surface-2);
+}
+
+.net-cert {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.85rem;
+}
+
+.net-cert li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.net-cert .net-label {
+    min-width: 96px;
+}
+
+@media (max-width: 540px) {
+    .net-list {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+
+    .net-list > dd {
+        margin-bottom: 8px;
+    }
+}
+
 /* Login */
 
 body.login main {

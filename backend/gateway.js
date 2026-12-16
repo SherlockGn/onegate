@@ -11,12 +11,14 @@ import {
 } from './cookies.js'
 import {
     HttpError,
+    isSecureRequest,
     readBody,
     readJson,
     redirect,
     sendEmpty,
     sendJson
 } from './http-util.js'
+import { networkInfo } from './network.js'
 
 const UI_DIR = path.join(rootDir, 'ui')
 const RESUME_TTL_MS = 60 * 1000
@@ -53,14 +55,15 @@ const SESSION_PAGES = {
 const FAB_EDGES = new Set(['left', 'right', 'top', 'bottom'])
 const ACTIVITY_LIMIT = 200
 
-export async function createGateway({ config, db, apps }) {
+export async function createGateway({ config, db, apps, runtime }) {
     const assets = new Set(
         (await readdir(UI_DIR)).filter(
             file => path.extname(file) in MIME && !file.endsWith('.html')
         )
     )
     const resumeTokens = new Map()
-    const secureGateway = Boolean(config.tls)
+    // The session cookie is only marked Secure when HTTPS is the only instance.
+    const httpsOnly = config.https.enabled && !config.http.enabled
 
     function issueResumeToken(sessionId) {
         const now = Date.now()
@@ -133,6 +136,11 @@ export async function createGateway({ config, db, apps }) {
             })
         },
 
+        'GET /__gw/api/network': async (req, res, session) => {
+            requireSession(session)
+            sendJson(res, 200, networkInfo(req, runtime))
+        },
+
         'POST /__gw/api/session': async (req, res) => {
             const { name, password } = await readJson(req)
             const user = db.userByName(String(name ?? ''))
@@ -143,7 +151,7 @@ export async function createGateway({ config, db, apps }) {
             const id = newToken()
             db.insertSession(id, user.id, req.headers['user-agent'] ?? null)
             record(req, user.name, 'Logged in')
-            sendEmpty(res, { 'set-cookie': sessionCookie(id, secureGateway) })
+            sendEmpty(res, { 'set-cookie': sessionCookie(id, httpsOnly) })
         },
 
         'DELETE /__gw/api/session': async (req, res, session) => {
@@ -174,7 +182,7 @@ export async function createGateway({ config, db, apps }) {
                 throw new HttpError(401, 'Resume token is invalid or expired')
             }
             sendEmpty(res, {
-                'set-cookie': sessionCookie(entry.sessionId, secureGateway)
+                'set-cookie': sessionCookie(entry.sessionId, httpsOnly)
             })
         },
 
@@ -194,7 +202,7 @@ export async function createGateway({ config, db, apps }) {
                         secure: c.secure === 1,
                         sameSite: c.same_site
                     },
-                    secureGateway,
+                    isSecureRequest(req),
                     now
                 )
             )

@@ -81,7 +81,7 @@ export function isExpired(cookie, now) {
     return cookie.expires !== null && cookie.expires <= now
 }
 
-export function serializeSetCookie(cookie, secureGateway, now) {
+export function serializeSetCookie(cookie, secureRequest, now) {
     const parts = [`${cookie.name}=${cookie.value}`, `Path=${cookie.path}`]
     if (isExpired(cookie, now)) {
         parts.push('Max-Age=0')
@@ -91,7 +91,9 @@ export function serializeSetCookie(cookie, secureGateway, now) {
     if (cookie.httpOnly) {
         parts.push('HttpOnly')
     }
-    const secure = cookie.secure && secureGateway
+    // A cookie the app marked Secure keeps that flag on secure requests only:
+    // over plain HTTP the browser would drop it anyway.
+    const secure = cookie.secure && secureRequest
     if (secure) {
         parts.push('Secure')
     }
@@ -105,7 +107,10 @@ export function expireCookie(name, cookiePath) {
     return `${name}=; Path=${cookiePath}; Max-Age=0`
 }
 
-export function sessionCookie(id, secureGateway) {
-    const secure = secureGateway ? '; Secure' : ''
+// The session cookie is only marked Secure when HTTPS is the only instance.
+// Cookies do not care about ports, and a Secure cookie is not sent over plain
+// HTTP, so marking it would hide the login on the HTTP instance.
+export function sessionCookie(id, httpsOnly) {
+    const secure = httpsOnly ? '; Secure' : ''
     return `${SESSION_COOKIE}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${TEN_YEARS_SECONDS}${secure}`
 }

@@ -25,6 +25,7 @@ function show(panel) {
     for (const id of ['progress', 'apps', 'error']) {
         $(id).hidden = id !== panel
     }
+    $('network').hidden = true
     document.body.classList.toggle('busy', panel === 'progress')
 }
 
@@ -139,6 +140,101 @@ function showApps(state) {
     }
     show('apps')
     loadAppStates()
+    loadNetwork()
+}
+
+function netLink(url) {
+    const row = document.createElement('div')
+    row.className = 'net-link'
+    const link = document.createElement('a')
+    link.href = url
+    link.textContent = url
+    const copy = document.createElement('button')
+    copy.className = 'link copy'
+    copy.textContent = 'Copy'
+    copy.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(url)
+            copy.textContent = 'Copied'
+        } catch {
+            copy.textContent = 'Failed'
+        }
+        setTimeout(() => {
+            copy.textContent = 'Copy'
+        }, 1500)
+    })
+    row.append(link, copy)
+    return row
+}
+
+function netGroup(label, urls) {
+    const group = document.createElement('div')
+    group.className = 'net-group'
+    const title = document.createElement('span')
+    title.className = 'net-label'
+    title.textContent = label
+    group.append(title, ...urls.map(netLink))
+    return group
+}
+
+function netCertificate(certificate) {
+    const list = document.createElement('ul')
+    list.className = 'net-cert'
+    const rows = [
+        ['Common name', certificate.cn],
+        ['Issuer', certificate.issuer],
+        [
+            'Valid until',
+            new Date(certificate.validTo).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short'
+            })
+        ],
+        ['Days left', String(certificate.daysLeft)]
+    ]
+    for (const [label, value] of rows) {
+        const li = document.createElement('li')
+        const name = document.createElement('span')
+        name.className = 'net-label'
+        name.textContent = label
+        const text = document.createElement('span')
+        text.textContent = value ?? 'Unknown'
+        li.append(name, text)
+        list.append(li)
+    }
+    return list
+}
+
+async function loadNetwork() {
+    const section = $('network')
+    let info
+    try {
+        const res = await api('GET', '/network')
+        info = await res.json()
+    } catch {
+        return
+    }
+    $('net-current').textContent = location.href
+    const groups = []
+    if (info.http) {
+        groups.push(netGroup('HTTP', [info.http, info.httpHost].filter(Boolean)))
+    }
+    if (info.https) {
+        groups.push(netGroup('HTTPS', [info.https, info.httpsHost].filter(Boolean)))
+    }
+    $('net-links').replaceChildren(...groups)
+    const certificate = $('net-cert')
+    if (info.certificate) {
+        certificate.replaceChildren(netCertificate(info.certificate))
+    } else {
+        const note = document.createElement('p')
+        note.className = 'empty'
+        note.textContent = 'No HTTPS instance is running.'
+        certificate.replaceChildren(note)
+    }
+    if (!$('apps').hidden) {
+        section.hidden = false
+    }
 }
 
 function showSkipped(skipped) {

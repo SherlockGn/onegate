@@ -10,7 +10,7 @@ Node.js 22.13 or later.
 
 ## Setup
 
-1. Optional: copy `config.example.json` to `config.json` and edit it. Without `config.json`, onegate uses the defaults below.
+1. Optional: edit `config.json5` (the defaults) or add a `config.local.json5` with your own settings. Both files are optional; without them onegate uses the defaults below.
 2. Add the first user:
 
     ```
@@ -25,13 +25,50 @@ Node.js 22.13 or later.
     node index.js
     ```
 
-## config.json
+## Configuration
 
-| Key | Meaning |
+Two files, both JSON5 (comments, trailing commas, single quotes and unquoted keys are allowed):
+
+| File | In git | Purpose |
+|---|---|---|
+| `config.json5` | yes | The defaults, with comments. HTTPS is off. |
+| `config.local.json5` | no (`.gitignore`) | Your own settings. HTTPS is on. |
+
+They are merged key by key: two objects are merged one level down, any other value is replaced. So the local file only has to name the keys it changes, everything else comes from `config.json5`. `config.local.json5` for a machine with HTTPS on:
+
+```json5
+{
+    https: {
+        enabled: true,
+        localIpSh: true,
+    },
+}
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `host` | `0.0.0.0` | Listen address, shared by both instances. |
+| `http.enabled` | `true` | Run the HTTP instance. |
+| `http.port` | `47823` | Port of the HTTP instance. |
+| `https.enabled` | `false` | Run the HTTPS instance. Off by default. |
+| `https.port` | `47824` | Port of the HTTPS instance. |
+| `https.key`, `https.cert` | none | PEM files, relative to the project root. |
+| `https.localIpSh` | `false` | Use the local-ip.sh wildcard certificate. |
+| `maxSnapshotMB` | `200` | Largest browser-state snapshot per user and app. |
+
+Both instances can run at the same time: same database, same sessions, two ports. At least one of them must be on.
+
+### Certificates
+
+| Setup | What happens |
 |---|---|
-| `host`, `port` | Listen address. Default `0.0.0.0:47823`. |
-| `tls.key`, `tls.cert` | PEM files, relative to the project root. Omit `tls` for plain HTTP. |
-| `maxSnapshotMB` | Largest browser-state snapshot per user and app. Default 200. |
+| `https.key` and `https.cert` | onegate reads those PEM files and never touches them. A changed file (a renewed certificate) is picked up within a minute and applied without a restart. |
+| `https.localIpSh: true` | onegate downloads the public `*.local-ip.sh` wildcard certificate from local-ip.sh, caches it in `data/certs/` and renews it when it has less than 24 hours left. A download that fails keeps the cached certificate; without a cache the HTTP instance keeps running until one arrives. |
+
+`https.key` and `https.cert` win over `https.localIpSh`. A new certificate is applied to the running server (`setSecureContext`), so only new connections use it: the server is never restarted and open connections keep working.
+
+The wildcard certificate makes onegate a trusted secure context on the local network, which is what Cache Storage, service workers and `Clear-Site-Data` need.
+
 
 ## Manage apps and users
 
@@ -57,6 +94,7 @@ The root is also the PWA entry point: onegate's web manifest points its start UR
 | Status | Each card shows **Online** or **Unreachable**, checked when the picker opens. Any HTTP response counts as online; no response within 2.5 s counts as unreachable. |
 | View data | Read-only view of your saved state for that app: cookies with path, expiry and flags (including HttpOnly), localStorage, sessionStorage, IndexedDB schema and records, and Cache Storage entries. |
 | Start fresh | Deletes your saved browser data and cookies for that app, so it opens as if used for the first time. |
+| Network | The panel below the app list: the address the browser is on right now, the links the HTTP and HTTPS instances answer on in the local network (with a copy button), and the certificate of the HTTPS instance with its common name, issuer, expiry and the days left. |
 
 ## Test app
 
@@ -97,6 +135,7 @@ The server records every `Set-Cookie` from the apps in a ledger per user and app
 | HTTPS apps | Certificates are not verified, so self-signed ones work. The TLS server name is the target's host name (none for an IP address), not the browser's Host header. |
 | WebSocket | Proxied for the active app. |
 | HTTPS | Needed for Cache Storage and `Clear-Site-Data`, except on `localhost`. Over plain HTTP, cookies are cleared only by expiring the ones onegate knows. |
+| Two instances | The HTTP and HTTPS instances share the database and the sessions, so one login works on both. Cookies do not separate ports: the session cookie only carries `Secure` when HTTPS is the only instance, and an app's own `Secure` cookie keeps that flag on HTTPS requests only. |
 | `Clear-Site-Data: "cookies"` | Clears cookies for the whole registrable domain of the gateway host. |
 | Not saved | Opaque Cache Storage responses and IndexedDB values that cannot be serialized (for example `CryptoKey`). The picker lists them after the backup. |
 | Data | `data/onegate.db` (SQLite). |
