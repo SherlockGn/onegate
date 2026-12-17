@@ -53,7 +53,8 @@ const SESSION_PAGES = {
     '/__gw/data': 'data.html'
 }
 const FAB_EDGES = new Set(['left', 'right', 'top', 'bottom'])
-const ACTIVITY_LIMIT = 200
+// The activity log is paged in the manage page.
+const ACTIVITY_PER_PAGE = 20
 
 export async function createGateway({ config, db, apps, runtime }) {
     const assets = new Set(
@@ -319,18 +320,35 @@ export async function createGateway({ config, db, apps, runtime }) {
         [
             'GET',
             /^\/__gw\/api\/activity$/,
-            async (req, res) => {
-                sendJson(
-                    res,
-                    200,
-                    db.listActivity(ACTIVITY_LIMIT).map(a => ({
+            async (req, res, session) => {
+                const query = new URL(req.url, 'http://gateway').searchParams
+                const type = query.get('type')?.trim() || null
+                const asked = Number.parseInt(query.get('page') ?? '1', 10)
+                const total = db.countActivity(type)
+                const pages = Math.max(1, Math.ceil(total / ACTIVITY_PER_PAGE))
+                const page = Math.min(
+                    Math.max(1, Number.isFinite(asked) ? asked : 1),
+                    pages
+                )
+                const items = db.listActivity(
+                    ACTIVITY_PER_PAGE,
+                    (page - 1) * ACTIVITY_PER_PAGE,
+                    type
+                )
+                sendJson(res, 200, {
+                    items: items.map(a => ({
                         at: a.at,
                         user: a.user_name,
                         action: a.action,
                         detail: a.detail,
                         ip: a.ip
-                    }))
-                )
+                    })),
+                    total,
+                    page,
+                    pages,
+                    perPage: ACTIVITY_PER_PAGE,
+                    types: db.listActivityTypes()
+                })
             }
         ],
         [

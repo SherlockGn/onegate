@@ -162,11 +162,33 @@ async function signOut(session) {
     await loadActivity()
 }
 
+let activityPage = 1
+let activityType = ''
+
+function fillActivityTypes(types) {
+    const select = $('activity-type')
+    const signature = types.join('\n')
+    if (select.dataset.types !== signature) {
+        select.dataset.types = signature
+        select.replaceChildren(
+            el('option', { value: '', textContent: 'All types' }),
+            ...types.map(type => el('option', { value: type, textContent: type }))
+        )
+    }
+    select.value = activityType
+}
+
 async function loadActivity() {
-    const res = await api('GET', '/activity')
-    const list = await res.json()
+    const query = new URLSearchParams({ page: String(activityPage) })
+    if (activityType) {
+        query.set('type', activityType)
+    }
+    const res = await api('GET', `/activity?${query}`)
+    const data = await res.json()
+    activityPage = data.page
+    fillActivityTypes(data.types)
     $('activity-list').replaceChildren(
-        ...list.map(entry =>
+        ...data.items.map(entry =>
             row(
                 entry.detail ? `${entry.action}: ${entry.detail}` : entry.action,
                 `${entry.user ?? 'unknown'} · ${formatAgo(entry.at)} · ${entry.ip ?? ''}`,
@@ -174,9 +196,21 @@ async function loadActivity() {
             )
         )
     )
-    if (list.length === 0) {
-        $('activity-list').append(el('p', { className: 'empty', textContent: 'No activity yet' }))
+    if (data.items.length === 0) {
+        $('activity-list').append(
+            el('p', {
+                className: 'empty',
+                textContent: activityType ? 'Nothing of this type' : 'No activity yet'
+            })
+        )
     }
+    const first = data.total === 0 ? 0 : (data.page - 1) * data.perPage + 1
+    const last = Math.min(data.page * data.perPage, data.total)
+    $('activity-page').textContent = data.total
+        ? `${first}–${last} of ${data.total} · page ${data.page}/${data.pages}`
+        : 'no entries'
+    $('activity-prev').disabled = data.page <= 1
+    $('activity-next').disabled = data.page >= data.pages
 }
 
 window.addEventListener('unhandledrejection', event => {
@@ -194,6 +228,24 @@ for (const [id, handler] of [
         handler(event.target)
     })
 }
+
+$('activity-type').addEventListener('change', event => {
+    activityType = event.target.value
+    activityPage = 1
+    loadActivity()
+})
+
+$('activity-prev').addEventListener('click', () => {
+    if (activityPage > 1) {
+        activityPage -= 1
+        loadActivity()
+    }
+})
+
+$('activity-next').addEventListener('click', () => {
+    activityPage += 1
+    loadActivity()
+})
 
 loadApps()
 loadUsers()

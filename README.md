@@ -82,7 +82,7 @@ Any logged-in user can open **Manage** from the picker (`/__gw/manage`). Changes
 | App | Name and target (upstream URL such as `http://127.0.0.1:3000`, or `builtin:testapp`). A path in the target, such as `http://127.0.0.1:8080/wiki/`, is the page the app opens at; requests pass through with their paths unchanged. onegate assigns each app a hidden id that keeps users' saved state when the name or target changes. Deleting an app deletes every user's saved state for it. |
 | User | Name and password. Deleting a user ends their sessions and deletes their saved state. Users cannot delete their own account. |
 | Sessions | Every login with user, device, last-seen time and the app it has open. **Sign out** ends another session; changes made there since its last app switch are not saved. Your own session ends with **Log out**. |
-| Activity | The latest 200 of the last 5,000 events: logins, failed logins, logouts, app switches, resets, sign-outs, and app and user changes, with user, time and IP address. |
+| Activity | The last 5,000 events: logins, failed logins, logouts, app switches, resets, sign-outs, and app and user changes, with user, time and IP address. The log shows 20 entries per page and can be filtered by type. |
 
 A new database starts with two built-in test apps, Test App A and Test App B.
 
@@ -97,7 +97,7 @@ The root is also the PWA entry point: onegate's web manifest points its start UR
 | Status | Each card shows **Online** or **Unreachable**, checked when the picker opens. Any HTTP response counts as online; no response within 2.5 s counts as unreachable. |
 | View data | Read-only view of your saved state for that app: cookies with path, expiry and flags (including HttpOnly), localStorage, sessionStorage, IndexedDB schema and records, and Cache Storage entries. |
 | Start fresh | Deletes your saved browser data and cookies for that app, so it opens as if used for the first time. |
-| Network | The panel below the app list: the address the browser is on right now, the links the HTTP and HTTPS instances answer on in the local network (with a copy button), and the certificate of the HTTPS instance with its common name, issuer, expiry and the days left. |
+| Network | The panel below the app list: the address the browser is on right now, whether that address is a secure context (the browser's own answer), the links the HTTP and HTTPS instances answer on in the local network (with a copy button), and the certificate of the HTTPS instance with its common name, issuer, expiry and the days left. |
 
 ## Test app
 

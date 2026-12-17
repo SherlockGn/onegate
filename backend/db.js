@@ -143,7 +143,19 @@ export function openDb() {
         pruneActivity: db.prepare(
             'DELETE FROM activity WHERE id <= (SELECT MAX(id) FROM activity) - ?'
         ),
-        listActivity: db.prepare('SELECT * FROM activity ORDER BY id DESC LIMIT ?'),
+        listActivity: db.prepare(
+            'SELECT * FROM activity ORDER BY id DESC LIMIT ? OFFSET ?'
+        ),
+        listActivityByType: db.prepare(
+            'SELECT * FROM activity WHERE action = ? ORDER BY id DESC LIMIT ? OFFSET ?'
+        ),
+        countActivity: db.prepare('SELECT COUNT(*) AS n FROM activity'),
+        countActivityByType: db.prepare(
+            'SELECT COUNT(*) AS n FROM activity WHERE action = ?'
+        ),
+        listActivityTypes: db.prepare(
+            'SELECT DISTINCT action FROM activity ORDER BY action'
+        ),
         setSessionApp: db.prepare('UPDATE sessions SET app_id = ? WHERE id = ?'),
         deleteSession: db.prepare('DELETE FROM sessions WHERE id = ?'),
         cookiesFor: db.prepare(
@@ -240,7 +252,13 @@ export function openDb() {
             sql.setFabPosition.run(edge, ratio, id),
         resetAppState,
         addActivity,
-        listActivity: limit => sql.listActivity.all(limit),
+        listActivity: (limit, offset = 0, type = null) =>
+            type
+                ? sql.listActivityByType.all(type, limit, offset)
+                : sql.listActivity.all(limit, offset),
+        countActivity: type =>
+            type ? sql.countActivityByType.get(type).n : sql.countActivity.get().n,
+        listActivityTypes: () => sql.listActivityTypes.all().map(row => row.action),
         setSessionApp: (id, appId) => sql.setSessionApp.run(appId, id),
         deleteSession: id => sql.deleteSession.run(id),
         cookiesFor: (userId, appId) => {

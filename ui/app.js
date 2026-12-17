@@ -205,6 +205,17 @@ function netCertificate(certificate) {
     return list
 }
 
+// The browser itself knows whether the page is a secure context, so ask it
+// instead of guessing from the address.
+function secureBadge() {
+    const secure = window.isSecureContext
+    const badge = document.createElement('span')
+    badge.className = 'net-secure'
+    badge.dataset.state = secure ? 'yes' : 'no'
+    badge.textContent = secure ? 'Secure context' : 'Not a secure context'
+    return badge
+}
+
 async function loadNetwork() {
     const section = $('network')
     let info
@@ -214,7 +225,10 @@ async function loadNetwork() {
     } catch {
         return
     }
-    $('net-current').textContent = location.href
+    $('net-current').replaceChildren(
+        document.createTextNode(location.href),
+        secureBadge()
+    )
     const groups = []
     if (info.http) {
         groups.push(netGroup('HTTP', [info.http, info.httpHost].filter(Boolean)))

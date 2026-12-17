@@ -3,6 +3,7 @@
 // at the machine's own IP through public DNS, so it also works on a phone.
 
 import os from 'node:os'
+import { isSecureRequest } from './http-util.js'
 
 function isPrivate(address) {
     return (
@@ -51,6 +52,9 @@ export function networkInfo(req, runtime) {
     return {
         ip,
         host,
+        // Whether this request came over TLS. The browser knows the more
+        // precise answer (window.isSecureContext), the panel asks it there.
+        secure: isSecureRequest(req),
         http: httpPort && target ? `http://${target}:${httpPort}` : null,
         https: httpsPort && target ? `https://${target}:${httpsPort}` : null,
         httpHost:

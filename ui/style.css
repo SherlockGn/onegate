@@ -664,6 +664,53 @@ a:focus-visible {
     font-size: 0.92rem;
 }
 
+.activity-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    background: var(--surface-2);
+}
+
+.activity-bar .field {
+    display: grid;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--text-2);
+}
+
+.activity-bar select {
+    min-width: 190px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font: 1rem var(--sans);
+}
+
+.activity-bar select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.pager .mono {
+    color: var(--muted);
+    white-space: nowrap;
+}
+
 .row-edit {
     padding: 14px 16px;
     background: var(--surface-2);
@@ -782,6 +829,41 @@ td {
 .net-list > dd {
     margin: 0;
     min-width: 0;
+}
+
+.net-current {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+}
+
+.net-secure {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    color: var(--text-2);
+    font: 0.75rem var(--sans);
+    white-space: nowrap;
+}
+
+.net-secure::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border-strong);
+}
+
+.net-secure[data-state='yes']::before {
+    background: var(--ok);
+}
+
+.net-secure[data-state='no'] {
+    color: var(--muted);
 }
 
 .mono {
