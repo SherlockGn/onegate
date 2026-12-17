@@ -16,7 +16,9 @@
         // downloaded automatically, cached, renewed when it is close to expiry.
         localIpSh: false,
 
-        // For your own PEM files, set these two (they win over localIpSh):
+        // For your own PEM files, set these two (they win over localIpSh).
+        // The paths are relative to the data folder, so 'certs/server.pem'
+        // means 'data/certs/server.pem'.
         // key: 'certs/server.key',
         // cert: 'certs/server.pem',
     },

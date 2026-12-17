@@ -14,7 +14,7 @@
 import { X509Certificate } from 'node:crypto'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { rootDir } from './config.js'
+import { dataDir } from './config.js'
 
 const CERT_URL = 'https://local-ip.sh/server.pem'
 const KEY_URL = 'https://local-ip.sh/server.key'
@@ -25,7 +25,7 @@ const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000
 // Watching two files for changes is cheap, so it happens every minute.
 const FILE_CHECK_INTERVAL_MS = 60 * 1000
 const DOWNLOAD_TIMEOUT_MS = 30 * 1000
-const DEFAULT_CACHE_DIR = path.join(rootDir, 'data', 'certs')
+const DEFAULT_CACHE_DIR = path.join(dataDir, 'certs')
 
 function certificateInfo(pem) {
     const x509 = new X509Certificate(pem)

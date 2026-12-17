@@ -52,7 +52,7 @@ They are merged key by key: two objects are merged one level down, any other val
 | `http.port` | `47823` | Port of the HTTP instance. |
 | `https.enabled` | `false` | Run the HTTPS instance. Off by default. |
 | `https.port` | `47824` | Port of the HTTPS instance. |
-| `https.key`, `https.cert` | none | PEM files, relative to the project root. |
+| `https.key`, `https.cert` | none | PEM files, relative to the data folder (`data/`). |
 | `https.localIpSh` | `false` | Use the local-ip.sh wildcard certificate. |
 | `maxSnapshotMB` | `200` | Largest browser-state snapshot per user and app. |
 

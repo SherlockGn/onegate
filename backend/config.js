@@ -3,6 +3,7 @@ import path from 'node:path'
 import { parseJson5 } from './json5.js'
 
 export const rootDir = path.resolve(import.meta.dirname, '..')
+export const dataDir = path.join(rootDir, 'data')
 export const BUILTIN_TEST_APP = 'builtin:testapp'
 
 // config.json5 holds the defaults and is tracked in git; config.local.json5
@@ -140,12 +141,12 @@ export async function loadConfig() {
     }
     config = validate(config)
     config.maxSnapshotBytes = Math.round(config.maxSnapshotMB * 1024 * 1024)
-    // Certificate paths are relative to the project root.
+    // Certificate paths are relative to the data folder, like the database.
     config.https.keyFile = config.https.key
-        ? path.resolve(rootDir, config.https.key)
+        ? path.resolve(dataDir, config.https.key)
         : null
     config.https.certFile = config.https.cert
-        ? path.resolve(rootDir, config.https.cert)
+        ? path.resolve(dataDir, config.https.cert)
         : null
     return config
 }
