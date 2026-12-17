@@ -64,7 +64,7 @@ Both instances can run at the same time: same database, same sessions, two ports
 
 | Setup | What happens |
 |---|---|
-| `https.localIpSh: true` | onegate downloads the public `*.local-ip.sh` wildcard certificate from local-ip.sh, keeps it in those files and renews it there when it has less than 24 hours left. A download that fails keeps the cached certificate; without a cache the HTTP instance keeps running until one arrives. |
+| `https.localIpSh: true` | onegate downloads the public `*.local-ip.sh` wildcard certificate from local-ip.sh and keeps it in those files. It asks for it an hour before the certificate expires, and again every 15 minutes while no new one has appeared yet, so the service is not asked pointlessly. A download that fails keeps the cached certificate; without a cache the HTTP instance keeps running until one arrives. |
 | `https.localIpSh: false` with `https.key` and `https.cert` | onegate reads your own PEM files and never writes them. A changed file (a renewed certificate) is picked up within a minute and applied without a restart. |
 | `https.localIpSh: false` without them | HTTPS cannot start: that is a configuration error. |
 

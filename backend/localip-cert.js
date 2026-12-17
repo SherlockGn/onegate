@@ -5,7 +5,7 @@
 //              A changed file (a renewed certificate, for example) is picked up
 //              and applied without a restart.
 //   - local-ip.sh: the wildcard certificate for *.local-ip.sh is downloaded,
-//              cached on disk and renewed when it is close to expiry.
+//              cached on disk and renewed an hour before it expires.
 //
 // Switching to a new certificate never restarts the server: the running HTTPS
 // server gets a new secure context, so only new connections use the new
@@ -18,10 +18,15 @@ import { dataDir } from './config.js'
 
 const CERT_URL = 'https://local-ip.sh/server.pem'
 const KEY_URL = 'https://local-ip.sh/server.key'
-const RENEW_WITHIN_MS = 24 * 60 * 60 * 1000
-// The download check runs twice a day; the renewal threshold is a day, so a
-// certificate is always renewed before it expires.
-const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000
+// The wildcard certificate is renewed an hour before it expires. Asking
+// earlier would not help: local-ip.sh publishes a new one when it renews its
+// own certificate, and until then the old one is still the current one.
+const RENEW_WITHIN_MS = 60 * 60 * 1000
+// How long to wait before asking again after a download that brought no new
+// certificate. local-ip.sh is a free service, so it is not asked more often.
+const RETRY_INTERVAL_MS = 15 * 60 * 1000
+// A timer cannot wait longer than this.
+const MAX_TIMEOUT_MS = 2 ** 31 - 1
 // Watching two files for changes is cheap, so it happens every minute.
 const FILE_CHECK_INTERVAL_MS = 60 * 1000
 const DOWNLOAD_TIMEOUT_MS = 30 * 1000
@@ -87,6 +92,8 @@ export function createCertificateManager({ config, onChange }) {
 
     let current = null
     let timer = null
+    // When the certificate was last asked for, so it is not asked twice in a row.
+    let lastAttemptAt = 0
 
     function info() {
         return current?.info ?? null
@@ -173,16 +180,47 @@ export function createCertificateManager({ config, onChange }) {
         return true
     }
 
-    async function check() {
-        if (manual) {
-            await reloadIfChanged()
+    // How long until the renewal is due. Zero when it is due now.
+    function renewalDelay() {
+        if (!current) {
+            return 0
+        }
+        return new Date(current.info.validTo).getTime() - RENEW_WITHIN_MS - Date.now()
+    }
+
+    function setTimer(delay) {
+        if (timer) {
+            clearTimeout(timer)
+            timer = null
+        }
+        timer = setTimeout(() => {
+            timer = null
+            onTimer()
+        }, delay)
+        timer.unref?.()
+    }
+
+    function onTimer() {
+        const wait = renewalDelay()
+        if (wait > 0) {
+            // The certificate is not due yet: wait again without asking anyone.
+            setTimer(Math.min(wait, MAX_TIMEOUT_MS))
             return
         }
-        if (!isExpiringSoon()) {
+        renew().catch(err => console.warn(err.message))
+    }
+
+    async function renew() {
+        const since = Date.now() - lastAttemptAt
+        if (lastAttemptAt && since < RETRY_INTERVAL_MS) {
+            // Asked a moment ago; the next attempt waits.
+            setTimer(RETRY_INTERVAL_MS - since)
             return
         }
+        lastAttemptAt = Date.now()
+        let changed = false
         try {
-            const changed = await download()
+            changed = await download()
             if (!changed) {
                 console.log(
                     'The local-ip.sh certificate has not changed yet, keeping the cached one'
@@ -193,6 +231,24 @@ export function createCertificateManager({ config, onChange }) {
             if (current) {
                 console.warn('Keeping the certificate already in use')
             }
+        }
+        if (changed) {
+            const wait = renewalDelay()
+            setTimer(wait > 0 ? Math.min(wait, MAX_TIMEOUT_MS) : RETRY_INTERVAL_MS)
+        } else {
+            setTimer(RETRY_INTERVAL_MS)
+        }
+    }
+
+    async function check() {
+        if (manual) {
+            await reloadIfChanged()
+            return
+        }
+        if (!current) {
+            // Without a certificate the HTTPS instance cannot start, so one
+            // download is worth an attempt.
+            await renew()
         }
     }
 
@@ -229,6 +285,7 @@ export function createCertificateManager({ config, onChange }) {
             }
         }
         if (isExpiringSoon()) {
+            lastAttemptAt = Date.now()
             try {
                 await download({ force: !current })
                 return current
@@ -243,11 +300,26 @@ export function createCertificateManager({ config, onChange }) {
     }
 
     function schedule() {
-        const interval = manual ? FILE_CHECK_INTERVAL_MS : CHECK_INTERVAL_MS
-        timer = setInterval(() => {
-            check().catch(err => console.warn(err.message))
-        }, interval)
-        timer.unref?.()
+        if (manual) {
+            timer = setInterval(() => {
+                check().catch(err => console.warn(err.message))
+            }, FILE_CHECK_INTERVAL_MS)
+            timer.unref?.()
+            return
+        }
+        const wait = renewalDelay()
+        if (wait > 0) {
+            // The certificate is renewed an hour before it expires.
+            setTimer(Math.min(wait, MAX_TIMEOUT_MS))
+            return
+        }
+        if (current) {
+            setTimer(0)
+            return
+        }
+        // There is no certificate at all. start() has just tried, so the next
+        // attempt waits instead of asking local-ip.sh twice in a row.
+        setTimer(RETRY_INTERVAL_MS)
     }
 
     return {
@@ -258,8 +330,9 @@ export function createCertificateManager({ config, onChange }) {
         keyFile,
         certFile,
         schedule,
-        stop() {            if (timer) {
-                clearInterval(timer)
+        stop() {
+            if (timer) {
+                clearTimeout(timer)
             }
         }
     }
