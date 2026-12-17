@@ -52,7 +52,7 @@ They are merged key by key: two objects are merged one level down, any other val
 | `http.port` | `47823` | Port of the HTTP instance. |
 | `https.enabled` | `false` | Run the HTTPS instance. Off by default. |
 | `https.port` | `47824` | Port of the HTTPS instance. |
-| `https.key`, `https.cert` | none | PEM files, relative to the data folder (`data/`). |
+| `https.key`, `https.cert` | none | Where the certificate lives. Relative to the data folder (`data/`). |
 | `https.localIpSh` | `false` | Use the local-ip.sh wildcard certificate. |
 | `maxSnapshotMB` | `200` | Largest browser-state snapshot per user and app. |
 
@@ -60,12 +60,15 @@ Both instances can run at the same time: same database, same sessions, two ports
 
 ### Certificates
 
+`https.key` and `https.cert` say where the certificate lives. Both paths are relative to the data folder (`data/`); without them onegate uses `data/certs/server.key` and `data/certs/server.pem`.
+
 | Setup | What happens |
 |---|---|
-| `https.key` and `https.cert` | onegate reads those PEM files and never touches them. A changed file (a renewed certificate) is picked up within a minute and applied without a restart. |
-| `https.localIpSh: true` | onegate downloads the public `*.local-ip.sh` wildcard certificate from local-ip.sh, caches it in `data/certs/` and renews it when it has less than 24 hours left. A download that fails keeps the cached certificate; without a cache the HTTP instance keeps running until one arrives. |
+| `https.localIpSh: true` | onegate downloads the public `*.local-ip.sh` wildcard certificate from local-ip.sh, keeps it in those files and renews it there when it has less than 24 hours left. A download that fails keeps the cached certificate; without a cache the HTTP instance keeps running until one arrives. |
+| `https.localIpSh: false` with `https.key` and `https.cert` | onegate reads your own PEM files and never writes them. A changed file (a renewed certificate) is picked up within a minute and applied without a restart. |
+| `https.localIpSh: false` without them | HTTPS cannot start: that is a configuration error. |
 
-`https.key` and `https.cert` win over `https.localIpSh`. A new certificate is applied to the running server (`setSecureContext`), so only new connections use it: the server is never restarted and open connections keep working.
+A new certificate is applied to the running server (`setSecureContext`), so only new connections use it: the server is never restarted and open connections keep working.
 
 The wildcard certificate makes onegate a trusted secure context on the local network, which is what Cache Storage, service workers and `Clear-Site-Data` need.
 

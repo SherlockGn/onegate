@@ -78,7 +78,10 @@ async function fetchWithTimeout(url, headers = {}) {
 
 export function createCertificateManager({ config, onChange }) {
     const options = config.https
-    const manual = Boolean(options.keyFile && options.certFile)
+    // The key and cert paths say where the certificate lives. With localIpSh
+    // onegate downloads the wildcard certificate there and renews it; without
+    // it those are the user's own PEM files, which are only read.
+    const manual = !options.localIpSh && Boolean(options.keyFile && options.certFile)
     const keyFile = options.keyFile ?? path.join(DEFAULT_CACHE_DIR, 'server.key')
     const certFile = options.certFile ?? path.join(DEFAULT_CACHE_DIR, 'server.pem')
 
@@ -195,7 +198,17 @@ export function createCertificateManager({ config, onChange }) {
 
     async function start() {
         if (manual) {
-            const material = await readMaterial()
+            let material
+            try {
+                material = await readMaterial()
+            } catch (err) {
+                if (err.code === 'ENOENT') {
+                    throw new Error(
+                        `The certificate file ${err.path} does not exist. Set https.localIpSh to true to use the local-ip.sh certificate, or point https.key and https.cert at your own PEM files.`
+                    )
+                }
+                throw err
+            }
             material.certModified = (await fileModified(certFile))?.getTime() ?? null
             material.keyModified = (await fileModified(keyFile))?.getTime() ?? null
             current = material

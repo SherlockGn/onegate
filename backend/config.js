@@ -116,12 +116,11 @@ function validate(config) {
     }
     if (
         config.https?.localIpSh &&
-        config.https.key &&
-        config.https.cert &&
+        (config.https.key || config.https.cert) &&
         errors.length === 0
     ) {
         console.log(
-            'https.key and https.cert are set, so the local-ip.sh certificate is not used'
+            'The local-ip.sh certificate is kept in the files named by https.key and https.cert'
         )
     }
 
