@@ -27,6 +27,9 @@ export function describeDevice(userAgent) {
     if (!userAgent) {
         return 'Unknown device'
     }
+    if (/Shannon agent/i.test(userAgent)) {
+        return 'Shannon agent (exe)'
+    }
     const browsers = [
         [/Edg\//, 'Edge'],
         [/OPR\//, 'Opera'],
