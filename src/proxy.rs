@@ -5,19 +5,23 @@ use crate::cookies::{
 };
 use crate::db::{now_ms, Db, Session};
 use crate::http_util::{
-    build_response, empty_body, full_body, stream_body, AppResult, BoxErr, HttpError, ResBody,
+    build_response, empty_body, full_body, AppResult, BoxErr, HttpError, ResBody,
 };
 use crate::apps::App;
 use bytes::Bytes;
 use http_body_util::combinators::UnsyncBoxBody;
 use http_body_util::{BodyExt, Empty};
-use hyper::body::Incoming;
+use hyper::body::{Frame, Incoming};
 use hyper::header::{HeaderMap, HeaderValue, HOST};
 use hyper::{Method, Request, Response};
 use hyper_util::rt::TokioIo;
+use std::collections::{HashMap, VecDeque};
 use std::io::Read;
 use std::net::IpAddr;
-use std::sync::Arc;
+use std::pin::Pin;
+use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
 use url::Url;
 
 pub type OutBody = UnsyncBoxBody<Bytes, BoxErr>;
@@ -316,14 +320,89 @@ fn decode(encoding: &str, raw: &[u8]) -> AppResult<Vec<u8>> {
     Ok(out)
 }
 
+type Sender = hyper::client::conn::http1::SendRequest<OutBody>;
+
+const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
+const POOL_MAX_IDLE_PER_KEY: usize = 16;
+
+struct Pool {
+    idle: Mutex<HashMap<String, VecDeque<(Sender, Instant)>>>,
+}
+
+impl Pool {
+    fn new() -> Pool {
+        Pool { idle: Mutex::new(HashMap::new()) }
+    }
+
+    fn put(&self, key: String, sender: Sender) {
+        let mut idle = self.idle.lock().unwrap();
+        let list = idle.entry(key).or_default();
+        while list.len() >= POOL_MAX_IDLE_PER_KEY {
+            list.pop_front();
+        }
+        list.push_back((sender, Instant::now()));
+    }
+
+    async fn checkout(&self, key: &str) -> Option<Sender> {
+        loop {
+            let entry = {
+                let mut idle = self.idle.lock().unwrap();
+                idle.get_mut(key).and_then(|list| list.pop_back())
+            };
+            let (mut sender, since) = entry?;
+            if since.elapsed() > POOL_IDLE_TIMEOUT {
+                continue;
+            }
+            match tokio::time::timeout(Duration::from_millis(100), sender.ready()).await {
+                Ok(Ok(())) => return Some(sender),
+                _ => continue,
+            }
+        }
+    }
+}
+
+struct PooledBody {
+    inner: Incoming,
+    sender: Option<Sender>,
+    key: String,
+    pool: Arc<Pool>,
+}
+
+impl hyper::body::Body for PooledBody {
+    type Data = Bytes;
+    type Error = BoxErr;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, BoxErr>>> {
+        let this = self.get_mut();
+        match Pin::new(&mut this.inner).poll_frame(cx) {
+            Poll::Pending => Poll::Pending,
+            Poll::Ready(Some(Ok(frame))) => Poll::Ready(Some(Ok(frame))),
+            Poll::Ready(Some(Err(err))) => {
+                this.sender = None;
+                Poll::Ready(Some(Err(Box::new(err) as BoxErr)))
+            }
+            Poll::Ready(None) => {
+                if let Some(sender) = this.sender.take() {
+                    this.pool.put(this.key.clone(), sender);
+                }
+                Poll::Ready(None)
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Proxy {
     db: Arc<Db>,
+    pool: Arc<Pool>,
 }
 
 impl Proxy {
     pub fn new(db: Arc<Db>) -> Proxy {
-        Proxy { db }
+        Proxy { db, pool: Arc::new(Pool::new()) }
     }
 
     async fn open_upstream(
@@ -362,7 +441,11 @@ impl Proxy {
             .and_then(|value| value.to_str().ok())
             .map(|text| text.to_string());
         let headers = upstream_headers(&req, app, conn);
-        let (mut sender,) = self.open_upstream(app).await?;
+        let pool_key = format!("{}://{}", app.url.scheme(), host_header(&app.url));
+        let mut sender = match self.pool.checkout(&pool_key).await {
+            Some(sender) => sender,
+            None => self.open_upstream(app).await?.0,
+        };
         let uri: hyper::Uri = path_and_query_text
             .parse()
             .map_err(|err: hyper::http::uri::InvalidUri| HttpError::new(500, err.to_string()))?;
@@ -425,7 +508,13 @@ impl Proxy {
             ));
         }
         if !inject {
-            return Ok(build_response(status, out, stream_body(response.into_body())));
+            let body = PooledBody {
+                inner: response.into_body(),
+                sender: Some(sender),
+                key: pool_key,
+                pool: self.pool.clone(),
+            };
+            return Ok(build_response(status, out, body.boxed_unsync()));
         }
         let raw = response
             .into_body()
@@ -433,6 +522,7 @@ impl Proxy {
             .await
             .map_err(|err| HttpError::new(502, err.to_string()))?
             .to_bytes();
+        self.pool.put(pool_key, sender);
         let decoded = match encoding.as_deref() {
             Some(enc) => decode(enc, &raw)?,
             None => raw.to_vec(),
