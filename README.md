@@ -2,28 +2,34 @@
 
 One exposed port in front of several web apps. Users log in to onegate, pick an app, and onegate routes every request to that app. Switching apps backs up and restores each user's browser state per app.
 
-Plain Node.js (`node:http`, `node:sqlite`), no dependencies, no build step.
+Written in Rust (tokio, hyper, rustls, rusqlite), single static binary with the UI and test app embedded.
 
 ## Requirements
 
-Node.js 22.13 or later.
+A Rust toolchain to build from source. Prebuilt Windows binaries are attached to the latest GitHub release.
 
 ## Setup
 
 1. Optional: edit `config.json5` (the defaults) or add a `config.local.json5` with your own settings. Both files are optional; without them onegate uses the defaults below.
-2. Add the first user:
+2. Build:
 
     ```
-    cd backend
-    node cli.js add-user alice
+    cargo build --release
     ```
 
-3. Start:
+3. Add the first user (run from the folder holding `config.json5` and `data/`):
 
     ```
-    cd backend
-    node index.js
+    onegate add-user alice
     ```
+
+4. Start:
+
+    ```
+    onegate
+    ```
+
+    The binary is `target/release/onegate.exe` on Windows (or `target/release/onegate`). Set `ONEGATE_ROOT` to run it against another folder.
 
 ## Configuration
 
@@ -68,7 +74,7 @@ Both instances can run at the same time: same database, same sessions, two ports
 | `https.localIpSh: false` with `https.key` and `https.cert` | onegate reads your own PEM files and never writes them. A changed file (a renewed certificate) is picked up within a minute and applied without a restart. |
 | `https.localIpSh: false` without them | HTTPS cannot start: that is a configuration error. |
 
-A new certificate is applied to the running server (`setSecureContext`), so only new connections use it: the server is never restarted and open connections keep working.
+A new certificate is applied to new TLS connections only: the server is never restarted and open connections keep working.
 
 The wildcard certificate makes onegate a trusted secure context on the local network, which is what Cache Storage, service workers and `Clear-Site-Data` need.
 
@@ -109,10 +115,10 @@ The page shows everything the browser holds for the site: cookies (with the serv
 
 | Command | Effect |
 |---|---|
-| `node cli.js add-user <name>` | Add a user. Prompts for the password. |
-| `node cli.js passwd <name>` | Change a password. |
-| `node cli.js del-user <name>` | Delete a user with all sessions and saved app state. |
-| `node cli.js list-users` | List users. |
+| `onegate add-user <name>` | Add a user. Prompts for the password. |
+| `onegate passwd <name>` | Change a password. |
+| `onegate del-user <name>` | Delete a user with all sessions and saved app state. |
+| `onegate list-users` | List users. |
 
 ## How a switch works
 
